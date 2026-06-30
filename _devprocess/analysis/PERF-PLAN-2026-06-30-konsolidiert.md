@@ -376,7 +376,7 @@ Verhindert systemisch die Bug-Klasse, fuer die FIX-PERF-31 nur den Einzelfall fi
 
 **Begruendung Welle 6 separat:**
 - SQL-Worker ist groesster strukturelle Eingriff. Eigener Branch, eigenes Release-Risiko.
-- 3.0-Major-Release angebracht.
+- 4.0-Major-Release angebracht (Welle 5 bleibt 3.2.x silent, siehe Abschnitt 13).
 - Profitiert von Welle 5 (Background-Koordinator als Worker-Bridge-Vorlage).
 
 ---
@@ -478,29 +478,49 @@ Pro PR:
 
 ## 13. Entscheidungspunkte
 
-Vor Welle 1-Start:
+Alle sieben Punkte sind am **2026-06-30** entschieden. Die getroffene Wahl steht jeweils unter dem Punkt.
 
-1. **CI-Provider fuer MEAS-05.** GitHub Actions ist Default, aber das Plugin hat ein Public-Repo-Sync via dev->main->public. Benchmark gegen public-Repo oder gegen privaten dev-Branch?
+### Vor Welle 1-Start
 
-Vor Welle 2-Start:
+**1. CI-Provider fuer MEAS-05.** GitHub Actions ist Default, aber das Plugin hat ein Public-Repo-Sync via dev->main->public. Benchmark gegen public-Repo oder gegen privaten dev-Branch?
 
-2. **First-Run-UX fuer sql.js-Asset (FIX-PERF-12).** "Preparing index"-Modal blockiert beim ersten Boot fuer ~5 s Asset-Download. Alternative: Feature-Flag bis Asset da. Empfehlung: Modal mit progress, weil KnowledgeDB-features sonst tot wirken.
+**Entscheidung:** GitHub Actions Workflow im privaten Repo `pssah4/vault-operator-dev`. Trigger auf push und PR gegen `dev`. Begruendung: voller Zugriff auf `_devprocess/`-Baselines, schnelles Feedback waehrend Wellen 1-6, keine Public-Repo-Diff-Probleme.
 
-3. **integrity_check-Trigger (FIX-PERF-37).** Marker-File `last-shutdown-clean` muss bei jedem Cleanup geschrieben werden. Wo? `vault-operator-shared/` oder `data.json`-Property?
+### Vor Welle 2-Start
 
-Vor Welle 3-Start:
+**2. First-Run-UX fuer sql.js-Asset (FIX-PERF-12).** "Preparing index"-Modal blockiert beim ersten Boot fuer ~5 s Asset-Download. Alternative: Feature-Flag bis Asset da.
 
-4. **shellReady-API Public oder Internal?** Plugins, die Vault Operator als Dependency haben (Self-Authored Skills), brauchen evtl. Zugriff. Empfehlung: nur Internal in 2.x, Public-API in 3.0.
+**Entscheidung:** Modal "Preparing index" mit Progress-Bar (Pattern existiert via FirstRunWizardModal). KnowledgeDB-abhaengige Features sind solange disabled. Einmalige Boot-Verzoegerung wird akzeptiert.
 
-Vor Welle 5-Start:
+**3. integrity_check-Trigger (FIX-PERF-37).** Marker-File `last-shutdown-clean` muss bei jedem Cleanup geschrieben werden. Wo?
 
-5. **Background-Job-Koordinator-Migration (FIX-PERF-39).** Big-Bang oder pro Job? Empfehlung: pro Job, beginnend mit SnapshotJob (kleinster), endend mit FrontmatterBackfill (groesster).
+**Entscheidung:** Separates File unter `.vault-operator/data/runtime-state.json`. Robust gegen `data.json`-Korruption, eigenes Lifecycle, kann auch andere runtime-state-Marker aufnehmen (z.B. last-migration-version). Default fuer unset/fehlend = "crashed" -> full integrity_check.
 
-6. **Welle 5 als 3.0-Major ankuendigen?** Empfehlung: ja, weil FIX-PERF-26 Tool-Catalog-Schema und FIX-PERF-29 VaultEventDispatcher beide strukturelle Cuts sind.
+### Vor Welle 3-Start
 
-Vor Welle 6-Start:
+**4. shellReady-API Public oder Internal?**
 
-7. **Worker-Pattern Wahl.** Comlink (1,2 MB extra Dep) oder eigener postMessage-Wrapper? Empfehlung: eigener Wrapper, weil API-Surface ueberschaubar (3 DBs).
+**Entscheidung:** Gestuft. Internal in 3.x (alle Aufrufer im eigenen Code, Lern-Phase). Public-API ab 4.0, gemeinsam mit dem SQL-Worker-Release (Welle 6). Self-Authored-Skills muessen 3.x noch eigene Sync-Heuristiken nutzen.
+
+### Vor Welle 5-Start
+
+**5. Background-Job-Koordinator-Migration (FIX-PERF-39).** Big-Bang oder pro Job?
+
+**Entscheidung:** Pro Job, acht kleine PRs. Reihenfolge: SnapshotJob, ConsoleRingBuffer-Cleanup (risikoarm), Aging-Sweep, InboxTriage, ActiveMcpSessions-Evict, McpRateLimiter-Cleanup, Stufe3PeriodicJob, FrontmatterBackfill (risikoreich). Koordinator und `scheduleRecurring` laufen parallel waehrend ~2-3 Wochen Migration.
+
+**6. Welle 5 Release-Tier.**
+
+**Entscheidung:** 3.2.x Silent-Rollout (gegen Plan-Empfehlung). Welle 5 wird als regulaere Minor-Reihe verteilt, kein 4.0-Bump. Konsequenz: TOOLS-Single-Source (FIX-PERF-26) bleibt internal, externe Konsumenten bestehender Skill-APIs werden vor Release manuell verifiziert.
+
+### Vor Welle 6-Start
+
+**7. Worker-Pattern Wahl.**
+
+**Entscheidung:** Eigener `postMessage`-Wrapper, ca 150-250 Zeilen mit RPC-ID-Tracking, AbortController-Propagation und Error-Serialisierung. Begruendung: keine Comlink-Dependency (~150 KB Bundle, wuerde Welle-2-Gewinne zurueckholen), API-Surface ueberschaubar (3 DBs mit ca 30 Methoden zusammen), 10-15 Edge-Case-Tests fuer ID-collision/timeout/abort/error genuegen.
+
+### Folgerung
+
+Welle 0 ist mit Entscheidung 1 startklar. Wellen 2, 3, 5, 6 koennen direkt im Anschluss an ihre jeweilige Vorbedingung gestartet werden.
 
 ---
 
