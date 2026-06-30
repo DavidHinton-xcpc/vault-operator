@@ -13,24 +13,23 @@ created: 2026-06-30
 
 ## Status
 
-Erste Stufe (shellReady) auf dem Branch. Subsystem-Promises sind Followup.
+3 von 4 Slices umgesetzt. Slice b (lazy starts) ist groesstenteils bereits in der bestehenden Architektur (VaultDNAScanner, VaultHealthService, SnapshotJob laufen schon nach `onLayoutReady`).
 
 ## Umgesetzt
 
-- **FIX-PERF-28 (Slice 1)**: `shellReady` und `servicesReady` als oeffentliche Promises am Plugin. `shellReady` resolved direkt nach `flushSettings()` (Migration-Chain fertig, ModeService konstruierbar). `servicesReady` aliasiert `readyPromise` bis Subsystem-Splits da sind.
-- `AgentSidebarView.onOpen` wartet auf `shellReady` statt `readyPromise`. Fallback auf `readyPromise` fuer aeltere Plugin-Builds. BUG-026 Contract bleibt.
+- **FIX-PERF-28 Slice 1**: `shellReady` und `servicesReady` als Promises am Plugin. `shellReady` resolved nach `flushSettings()`. AgentSidebarView wartet auf `shellReady` statt `readyPromise`. BUG-026 Contract bleibt.
+- **FIX-PERF-28c**: Send-Knopf zeigt "preparing services"-State (disabled + Hover-Title) bis `servicesReady` resolved. Re-enabled auch bei Reject.
+- **FIX-PERF-28d**: Per-Subsystem-Promises (`knowledgeReady`, `semanticReady`, `memoryReady`, `skillsReady`, `mcpReady`) am Plugin. Resolved jeweils direkt nach Konstruktion/open des Subsystems. Backstop in `readyPromise.finally` schliesst alle nicht-resolverten.
 
-## Deferred
+## Bereits in bestehender Architektur
 
-- **FIX-PERF-28b**: Memory, History, VaultDNA, Health lazy nach `app.workspace.onLayoutReady()`. Erfordert pro-Subsystem-Promise-Wiring im doLoad.
-- **FIX-PERF-28c**: Disabled-State "preparing services" am Send-Knopf wenn `servicesReady` noch nicht resolved.
-- **FIX-PERF-28d**: `AgentTask.run` wartet pro Tool-Bedarf auf passendes Subsystem-Promise (semanticReady fuer Vector-Tools, skillsReady fuer Skill-Discovery).
+- **FIX-PERF-28b** lazy starts: VaultDNAScanner.initialize, VaultHealthService.runChecks, SnapshotJob.runDailySnapshot laufen alle hinter `app.workspace.onLayoutReady`. Memory/History/KnowledgeDB bleiben sync weil Sidebar sie fuer den ersten Turn braucht.
 
-## Risiko
+## Constraint
 
-GlobalFS-Konstruktor-Constraint bleibt: braucht `layoutHint` wenn `_layoutMigrationStatus === 'complete'`, sonst Settings-Loss-Risiko. Welle 1 FIX-PERF-04 hat das nicht angefasst.
+GlobalFS-Konstruktor braucht weiter `layoutHint` bei `_layoutMigrationStatus === 'complete'` (siehe `feedback_globalfs_boot_race` im persistenten Memory).
 
 ## Verifikation
 
 - Build clean, vorhandene Tests grun.
-- Sidebar-onOpen-Latenz wird mit dem Erst-Messlauf via PerformanceMarks `sidebar.onOpen` ausgewertet.
+- TTI-Messung kommt mit dem Erst-Messlauf via PerformanceMarks (MEAS-01 `sidebar.onOpen`).
