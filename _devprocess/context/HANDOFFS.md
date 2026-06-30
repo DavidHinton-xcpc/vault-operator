@@ -5660,3 +5660,31 @@ Keine Flakes im Testing-Pass. Die ImplicitConnectionService / SemanticIndexServi
 1. `/security-audit` Delta seit AUDIT-034 mit Fokus auf Migration-Surface plus ESLint-Regel plus 6 Exception-Disables
 2. Live-Verifikation in Sebastian's Vault: Plugin neu laden, Vault Health Check oeffnen, Pseudo-Orphan-Zaehler ablesen (Erwartung 412 -> 0)
 3. FIX-03-27-08 (searchWithAdjacency-Coverage-Hebung) wenn der naechste /coding-Pass anfaellt
+
+---
+
+## AUDIT-040 (2026-06-30) -- pre-EPIC-40-merge security audit
+
+**Branch:** `feature/audit-2026-06-30` (off `feature/perf-implementation`)
+**Report:** [_devprocess/analysis/AUDIT-040-vault-operator-2026-06-30.md](../analysis/AUDIT-040-vault-operator-2026-06-30.md)
+**Audit summary block:** see report. **Re-Audit Delta:** 1 P1 -> 0 P1 / 0 P2 / 0 P3.
+
+### Unresolved P0/P1
+
+None. H-1 (Backup-Import Zip-Slip in `BackupTab.doImport`) resolved on the same branch via FIX-29-40-01.
+
+### Architectural concerns
+
+- AUDIT-038/039 carryover items SEC-039-M1..M5 stay deferred (DNS rebinding in `SandboxBridge.isAllowedUrl`, response-body cap, slow-loris timeout, HTTPS-to-HTTP downgrade defense-in-depth, response-header allowlist). All pre-existing, all tracked in BACKLOG. None blocks EPIC-40 merge.
+- Future audit: the BackgroundJobCoordinator + VaultEventDispatcher infrastructure added in EPIC-40 are clean today, but as more producers/consumers migrate onto them (Decision 5 staged migration), each migration is a new audit surface. Suggest a per-job-migration delta-audit in `/coding` for SnapshotJob / FrontmatterBackfill / Stufe3.
+- Skill-bundle hash skip (FIX-PERF-15) hashes the in-memory `BUNDLED_SKILLS` constant, not on-disk bytes. The hash-skip cannot pin a backdoored builtin because the trust anchor is the bundled constant itself. Acceptable today; revisit if bundled skills ever load from a remote source.
+
+### Release recommendation
+
+**Green** for EPIC-40 merge to `dev`. Post-fix verdict is Low. SCA baseline unchanged from AUDIT-038-003 (4 critical + 3 high upstream-fix-blocked, all documented, quarterly monitoring continues).
+
+### Next recommended steps
+
+1. Merge `feature/audit-2026-06-30` back into `feature/perf-implementation`, then `./scripts/merge-to-dev.sh feature/perf-implementation` for the combined EPIC-40 + AUDIT-040 sweep.
+2. After merge: schedule SCA quarterly monitoring tick (per AUDIT-038-003).
+3. When the deferred AUDIT-039 SEC-039-M1..M5 items get fixed, run a delta-audit on their branch only.
