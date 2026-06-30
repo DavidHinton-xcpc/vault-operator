@@ -13,29 +13,25 @@ created: 2026-06-30
 
 ## Status
 
-5 von 10 Items umgesetzt, alle Build-green. Restliche Items sind Followup.
+**9 von 10 Items umgesetzt.** Alle Build-green.
 
 ## Umgesetzt
 
-- **FIX-PERF-16**: `ToolRegistry` cached `getDefinition()`-Liste plus byName-Map. Invalidiert auf register/unregister. Reduziert 3-4 Rebuilds pro Turn auf einen pro Tool-Set-Version.
-- **FIX-PERF-17**: `expandToolGroups` ist memoisiert (pure Funktion, gebundene Input-Domain, kein Invalidierungsbedarf).
-- **FIX-PERF-18**: `sanitizeHistoryForApi` Single-Pass mit `isClean`-Bail. Common-Case (keine Orphans) ueberspringt den Rebuild.
-- **FIX-PERF-19**: `estimateMessageTokens(msg)` Helper. Hot-Path-Caller (Condense-Tail-Walk, Case-1-Boundary) rufen direkt ohne Array-of-One-Indirection.
-- **FIX-PERF-21**: Anthropic `cache_control` Marker auf `attempt_completion` gepinnt (falls vorhanden), Fallback last-tool. Stabilisiert Cache-Prefix gegen Mode-Switches.
+- **FIX-PERF-16**: ToolRegistry cached `getDefinition()` plus byName-Map; Invalidation auf register/unregister.
+- **FIX-PERF-17**: `expandToolGroups` memoisiert (pure Funktion, gebundene Input-Domain).
+- **FIX-PERF-18**: `sanitizeHistoryForApi` Single-Pass mit `isClean`-Bail.
+- **FIX-PERF-19**: `estimateMessageTokens(msg)` Helper. Hot-Path-Caller ohne Array-of-One-Allokation.
+- **FIX-PERF-20**: Cache-aware Condensing-Defer hinter `advancedApi.cacheAwareCondensing` Feature-Flag (default off in 3.x).
+- **FIX-PERF-21**: Anthropic `cache_control` Marker auf `attempt_completion` gepinnt.
+- **FIX-PERF-22**: Todo-Anchor lebt auf `safeHistory`, nicht mehr auf live `history`. Mid-stream throw kann den Transcript nicht mehr verschmutzen.
+- **FIX-PERF-23**: pathIndex Map plus LRU-Cap plus `stableStringify`-Helper. O(1) write-invalidation statt Substring-Scan; recursive-stable Cache-Keys.
+- **FIX-PERF-24**: Power-Steering-Reminder dedupliziert. Zwei identische Reminder hintereinander werden nicht mehr beide gepusht.
 
 ## Deferred
 
-- **FIX-PERF-20**: Cache-aware Condensing-Gate. Per Decision 8 hinter Feature-Flag in 3.x default-off; eigener PR mit Telemetry.
-- **FIX-PERF-22**: Todo-Anchor auf `safeHistory`. Erfordert tiefen Eingriff in `AgentTask.run` history-Mutation-Flow.
-- **FIX-PERF-23**: `cacheKey` stable-stringify + pathIndex statt Substring-Scan + LRU-Cap. Eigener Pipeline-internal Refactor.
-- **FIX-PERF-24**: Power-Steering-Reminder dedupen. Erfordert Reminder-Lifecycle-Analyse.
-- **FIX-PERF-25**: SkillsManager.discoverSkills cache. Bereits in Welle 1 FIX-PERF-32 umgesetzt (Doppel-Aufruf-Path adressiert; mtime-Invalidation ist Followup).
+- **FIX-PERF-25**: Bereits via FIX-PERF-32 in Welle 1 erledigt (Skill-Discovery-Cache). Externe Vault-Event-Invalidation bleibt Followup.
 
 ## Verifikation
 
-- sanitizeHistoryForApi 8/8 Tests grun.
+- 8/8 sanitizeHistoryForApi Tests.
 - Build clean nach jedem Item.
-
-## Folgerung
-
-Die fuenf umgesetzten Items adressieren die heissesten Per-Iteration-Allokationen ohne Cascading-API-Aenderung. Die deferreden Items sind alle Refactor-Slices, die in eigenen PRs sauberer einzeln verifizierbar sind.
